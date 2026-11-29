@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Android AAudio binaries (aarch64)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+          NDK_DIR="${ANDROID_NDK_HOME:-$(ls -d "$SDK_ROOT"/ndk/* 2>/dev/null | sort -V | tail -n 1)}"
+          CLANG="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          test -x "$CLANG"
+          mkdir -p dist
+          "$CLANG" -O2 -Wall -Wextra -Werror arecord.c -laaudio -o dist/arecord
+          "$CLANG" -O2 -Wall -Wextra -Werror aplay.c -laaudio -o dist/aplay
+          file dist/arecord dist/aplay
+
+      - name: Upload AAudio binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agy-voice-android-aarch64
+          path: dist/*
+          if-no-files-found: error
