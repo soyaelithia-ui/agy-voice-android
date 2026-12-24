@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
 
     AAudioStream *stream = open_output_stream(sample_rate, channels);
     if (!stream) {
-        return 1;
+        return g_running ? 1 : 0;
     }
 
     const size_t bytes_per_frame = (size_t)channels * sizeof(int16_t);
@@ -116,6 +116,7 @@ int main(int argc, char **argv) {
 
     size_t leftover = 0;
     int stream_started = 0;
+    int status = 0;
     struct pollfd pfd;
     pfd.fd = STDIN_FILENO;
     pfd.events = POLLIN;
@@ -158,15 +159,22 @@ int main(int argc, char **argv) {
         if (playable_frames > 0) {
             if (!stream_started) {
                 aaudio_result_t sres = AAudioStream_requestStart(stream);
+                if (!g_running) break;
                 if (sres == AAUDIO_ERROR_DISCONNECTED) {
                     AAudioStream_close(stream);
                     stream = open_output_stream(sample_rate, channels);
-                    if (!stream) break;
+                    if (!stream) {
+                        status = g_running ? 1 : 0;
+                        break;
+                    }
                     sres = AAudioStream_requestStart(stream);
                 }
                 if (sres != AAUDIO_OK) {
-                    fprintf(stderr, "aplay (AAudio): failed to start stream: %s (%d)\n",
-                            AAudio_convertResultToText(sres), sres);
+                    if (g_running) {
+                        fprintf(stderr, "aplay (AAudio): failed to start stream: %s (%d)\n",
+                                AAudio_convertResultToText(sres), sres);
+                        status = 1;
+                    }
                     break;
                 }
                 stream_started = 1;
@@ -181,19 +189,37 @@ int main(int argc, char **argv) {
                     (int32_t)playable_frames - written_total,
                     500000000LL /* 500ms timeout */);
 
+                if (!g_running) break;
                 if (w > 0) {
                     written_total += w;
+                } else if (w == AAUDIO_ERROR_TIMEOUT) {
+                    continue;
                 } else if (w == AAUDIO_ERROR_DISCONNECTED) {
                     AAudioStream_close(stream);
                     stream = open_output_stream(sample_rate, channels);
-                    if (!stream || AAudioStream_requestStart(stream) != AAUDIO_OK) {
+                    stream_started = 0;
+                    if (!stream) {
+                        status = g_running ? 1 : 0;
+                        g_running = 0;
+                        break;
+                    }
+                    aaudio_result_t sres = AAudioStream_requestStart(stream);
+                    if (sres != AAUDIO_OK) {
+                        if (g_running) {
+                            fprintf(stderr, "aplay (AAudio): failed to restart stream: %s (%d)\n",
+                                    AAudio_convertResultToText(sres), sres);
+                            status = 1;
+                        }
                         g_running = 0;
                         break;
                     }
                     stream_started = 1;
                 } else if (w < 0) {
-                    fprintf(stderr, "aplay (AAudio): write error: %s (%d)\n",
-                            AAudio_convertResultToText(w), w);
+                    if (g_running) {
+                        fprintf(stderr, "aplay (AAudio): write error: %s (%d)\n",
+                                AAudio_convertResultToText(w), w);
+                        status = 1;
+                    }
                     g_running = 0;
                     break;
                 }
@@ -209,8 +235,8 @@ int main(int argc, char **argv) {
     free(buffer);
 
     if (stream) {
-        if (g_aborted) {
-            /* Immediate cutoff on SIGINT/SIGTERM (barge-in interruption) */
+        if (g_aborted || status != 0) {
+            /* Immediate cutoff on interruption or fatal stream failure. */
             AAudioStream_requestPause(stream);
             AAudioStream_requestFlush(stream);
         } else if (stream_started) {
@@ -222,5 +248,5 @@ int main(int argc, char **argv) {
         AAudioStream_close(stream);
     }
 
-    return 0;
+    return status;
 }

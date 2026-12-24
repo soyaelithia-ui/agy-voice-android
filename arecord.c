@@ -59,7 +59,7 @@ static AAudioStream *open_input_stream(int32_t sample_rate, int32_t channels) {
     }
 
     AAudioStreamBuilder_delete(builder);
-    if (res != AAUDIO_OK) {
+    if (res != AAUDIO_OK || !stream) {
         fprintf(stderr, "arecord (AAudio): failed to open microphone stream: %s (%d)\n",
                 AAudio_convertResultToText(res), res);
         return NULL;
@@ -99,15 +99,21 @@ int main(int argc, char **argv) {
 
     AAudioStream *stream = open_input_stream(sample_rate, channels);
     if (!stream) {
-        return 1;
+        return g_running ? 1 : 0;
     }
 
+    if (!g_running) {
+        AAudioStream_close(stream);
+        return 0;
+    }
     aaudio_result_t res = AAudioStream_requestStart(stream);
     if (res != AAUDIO_OK) {
-        fprintf(stderr, "arecord (AAudio): failed to start stream: %s (%d)\n",
-                AAudio_convertResultToText(res), res);
+        if (g_running) {
+            fprintf(stderr, "arecord (AAudio): failed to start stream: %s (%d)\n",
+                    AAudio_convertResultToText(res), res);
+        }
         AAudioStream_close(stream);
-        return 1;
+        return g_running ? 1 : 0;
     }
 
     /* 20ms chunks at 16kHz = 320 frames */
@@ -119,10 +125,12 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    int status = 0;
     while (g_running) {
         aaudio_result_t frames_read = AAudioStream_read(
             stream, buffer, frames_per_chunk, 200000000LL /* 200ms timeout */);
 
+        if (!g_running) break;
         if (frames_read > 0) {
             size_t total_bytes = (size_t)frames_read * bytes_per_frame;
             size_t offset = 0;
@@ -143,12 +151,25 @@ int main(int argc, char **argv) {
             /* Audio routing changed (e.g. Bluetooth headset connected/disconnected) */
             AAudioStream_close(stream);
             stream = open_input_stream(sample_rate, channels);
-            if (!stream || AAudioStream_requestStart(stream) != AAUDIO_OK) {
+            if (!stream) {
+                status = g_running ? 1 : 0;
+                break;
+            }
+            res = AAudioStream_requestStart(stream);
+            if (res != AAUDIO_OK) {
+                if (g_running) {
+                    fprintf(stderr, "arecord (AAudio): failed to restart stream: %s (%d)\n",
+                            AAudio_convertResultToText(res), res);
+                    status = 1;
+                }
                 break;
             }
         } else if (frames_read < 0) {
-            fprintf(stderr, "arecord (AAudio): read error: %s (%d)\n",
-                    AAudio_convertResultToText(frames_read), frames_read);
+            if (g_running) {
+                fprintf(stderr, "arecord (AAudio): read error: %s (%d)\n",
+                        AAudio_convertResultToText(frames_read), frames_read);
+                status = 1;
+            }
             break;
         }
     }
@@ -158,5 +179,5 @@ int main(int argc, char **argv) {
         AAudioStream_requestStop(stream);
         AAudioStream_close(stream);
     }
-    return 0;
+    return status;
 }

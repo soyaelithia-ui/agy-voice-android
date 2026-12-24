@@ -140,6 +140,12 @@ Una vez instalado este puente, todos los comandos nativos de voz de Antigravity 
 
 ---
 
+### Códigos de salida
+
+Los dos shims devuelven `0` al terminar normalmente (EOF de `aplay`, señal de parada o cierre del consumidor de `arecord`). Los errores irrecuperables al abrir, iniciar, leer o escribir el stream AAudio, incluida una reapertura o reinicio fallido después de una desconexión, devuelven `1`. Los timeouts y las desconexiones recuperadas no se consideran fallos de proceso. El PCM sigue viajando únicamente por stdin/stdout; los diagnósticos se emiten por stderr.
+
+---
+
 ## 🌐 English Summary
 
 **`agy-voice-android`** provides native, zero-overhead C shims (`arecord` and `aplay`) backed by Android's NDK **AAudio API** (`/system/lib64/libaaudio.so`) so that Google Antigravity CLI's `/voice live` and `/voice dictate` commands work out-of-the-box on non-rooted Android devices running **Termux**.
