@@ -9,7 +9,7 @@ Android/Termux AAudio shims for Antigravity CLI (`agy`). Preserve the ALSA-compa
 - [arecord.c](arecord.c): capture PCM from AAudio and write to stdout.
 - [aplay.c](aplay.c): play PCM received on stdin through AAudio.
 - [build.sh](build.sh): Termux installation entry point.
-- [.github/workflows/ci.yml](.github/workflows/ci.yml): Android NDK aarch64 build on the configured self-hosted runner.
+- [.github/workflows/ci.yml](.github/workflows/ci.yml): Android NDK aarch64 build on GitHub-hosted Ubuntu 24.04.
 - [README.md](README.md): setup and interface details.
 - [CONTRIBUTING.md](CONTRIBUTING.md): file conventions and validation.
 
