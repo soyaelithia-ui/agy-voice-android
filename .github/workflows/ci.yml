@@ -14,6 +14,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Test runtime status with host AAudio mock
+        run: python3 tests/test-runtime-status.py
+
       - name: Build Android AAudio binaries (aarch64)
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"

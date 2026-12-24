@@ -11,3 +11,5 @@
 ## Verificación
 
 Antes de abrir un PR, ejecuta `bash -n build.sh` y el build NDK del flujo CI. Documenta cualquier prueba que no puedas ejecutar; no presentes una prueba omitida como aprobada.
+
+En un host Linux, ejecuta también `python3 tests/test-runtime-status.py` (requiere un compilador C). Las pruebas compilan los dos shims con un backend AAudio simulado y verifican los códigos de salida, las recuperaciones y el PCM; no sustituyen las pruebas de hardware Android.
