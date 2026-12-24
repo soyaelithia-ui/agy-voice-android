@@ -159,3 +159,7 @@ Una vez instalado este puente, todos los comandos nativos de voz de Antigravity 
 ## 📄 Licencia
 
 Distribuido bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más detalles.
+
+## Contribuciones
+
+Consulta la [guía de contribución](CONTRIBUTING.md) para las convenciones de archivos y las pruebas.
